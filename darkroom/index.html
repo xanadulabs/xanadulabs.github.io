@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Darkroom · Xanadu Labs</title>
+<meta name="description" content="How an old gaming PC became a sandboxed local AI box: a bootable Debian SSD, Stable Diffusion, and local chat and coding models, built from a laptop over SSH with Claude Code.">
+<link rel="icon" href="/icons/fall-line.png">
+<style>
+  /* Same palette as the home page. Contrast (computed, WCAG 2.2):
+     light: ink 16.2, muted 5.37, accent 5.04 on --bg; ink 14.7, muted 4.88, accent 4.58 on --plate.
+     dark:  ink 15.1, muted 6.11, accent 6.5 on --bg; ink 13.9, muted 5.64, accent 6.0 on --plate. */
+  :root {
+    --bg: #faf8f4;
+    --plate: #f1ede6;
+    --ink: #1d1b18;
+    --muted: #6b665e;
+    --rule: #e4dfd6;
+    --link: #1d1b18;
+    --accent: #b5482e;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #151413;
+      --plate: #1e1c1a;
+      --ink: #ece8e1;
+      --muted: #9a948a;
+      --rule: #2c2a27;
+      --link: #ece8e1;
+      --accent: #e0805f;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 17px/1.6 ui-sans-serif, -apple-system, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  main {
+    max-width: 38rem;
+    margin: 0 auto;
+    padding: 1rem 1rem 4rem;
+  }
+  .back {
+    display: inline-flex; align-items: center; min-height: 44px;
+    font-size: .9rem; color: var(--muted);
+    margin-bottom: clamp(1.5rem, 8vh, 4.5rem);
+  }
+  h1 {
+    margin: 0 0 .35rem;
+    font: 600 2rem/1.15 "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+    letter-spacing: -.01em;
+  }
+  .lede { margin: 0 0 3rem; color: var(--muted); }
+  h2 {
+    margin: 0 0 1rem;
+    font-size: .75rem;
+    font-weight: 600;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  h3 {
+    margin: 2rem 0 .5rem;
+    font: 600 1.2rem/1.3 "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  }
+  section { margin: 0 0 3rem; padding-top: 2rem; border-top: 1px solid var(--rule); }
+  p { margin: 0 0 1rem; }
+  a {
+    color: var(--link);
+    text-decoration: underline;
+    text-decoration-color: var(--rule);
+    text-underline-offset: .2em;
+    text-decoration-thickness: 1px;
+    transition: text-decoration-color .15s;
+  }
+  a:hover, a:focus-visible { text-decoration-color: var(--accent); }
+  a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 2px; }
+  code, pre {
+    font-family: ui-monospace, "SF Mono", "Cascadia Mono", "DejaVu Sans Mono", Menlo, Consolas, monospace;
+    font-size: .86em;
+  }
+  code { background: var(--plate); padding: .08em .35em; border-radius: 3px; }
+  pre {
+    background: var(--plate); border-radius: 6px;
+    padding: .9rem 1rem; margin: 1rem 0 1.5rem;
+    overflow-x: auto; line-height: 1.55;
+  }
+  pre .c { color: var(--muted); }
+  .muted { color: var(--muted); }
+
+  /* Diagram: laptop → darkroom → browser */
+  .path {
+    display: grid; grid-template-columns: 1fr auto 1fr auto 1fr;
+    align-items: center; gap: .5rem; margin: 1.5rem 0;
+    font-size: .9rem; text-align: center;
+  }
+  .node { border: 1px solid var(--rule); border-radius: 6px; padding: .7rem .5rem; background: var(--plate); }
+  .node b { display: block; font-weight: 600; }
+  .node span, .arrow span { color: var(--muted); font-size: .8rem; }
+  .arrow { color: var(--accent); line-height: 1.2; }
+  .arrow b { display: block; font-weight: 400; font-size: 1.4rem; line-height: 1; margin-bottom: .2rem; }
+  @media (max-width: 560px) {
+    .path { grid-template-columns: 1fr; }
+    .arrow b { transform: rotate(90deg); }
+  }
+
+  /* Plain list rows, like the home page */
+  ul.rows { list-style: none; margin: 1rem 0 0; padding: 0; }
+  ul.rows li { padding: .8rem 0; border-top: 1px solid var(--rule); }
+  ul.rows li:last-child { border-bottom: 1px solid var(--rule); }
+  .when { font-weight: 600; margin-right: .4rem; }
+
+  /* GPU meters */
+  .meter { padding: .9rem 0; border-top: 1px solid var(--rule); }
+  .meter:last-of-type { border-bottom: 1px solid var(--rule); }
+  .meter .row { display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+  .meter .row b { font-weight: 600; }
+  .meter .row span { color: var(--muted); }
+  .track { height: 6px; margin: .5rem 0 .35rem; background: var(--rule); border-radius: 3px; overflow: hidden; }
+  .fill { height: 100%; width: var(--w); background: var(--accent); }
+  .meter .note { font-size: .9rem; color: var(--muted); }
+
+  /* Sandbox layers, drawn as boxes inside boxes */
+  .layer {
+    border: 1px solid var(--rule); border-radius: 8px;
+    padding: .8rem .9rem .9rem; margin-top: .8rem;
+  }
+  .layers > .layer { margin-top: 1.2rem; }
+  .layer b { font-weight: 600; }
+  .layer p { margin: .2rem 0 0; font-size: .92rem; color: var(--muted); }
+  .core {
+    margin-top: .8rem; padding: .7rem; text-align: center;
+    border: 1px solid var(--accent); border-radius: 6px;
+    font: italic 1rem/1.4 "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  }
+
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0 1.5rem; font-size: .93rem; }
+  th, td { text-align: left; padding: .55rem 0; border-bottom: 1px solid var(--rule); vertical-align: top; }
+  td + td, th + th { padding-left: 1rem; white-space: nowrap; }
+  th { font-weight: 600; color: var(--muted); font-size: .8rem; letter-spacing: .06em; text-transform: uppercase; }
+
+  ol.steps { margin: 1rem 0 0; padding-left: 1.4rem; }
+  ol.steps li { padding: .35rem 0 .35rem .2rem; }
+  ol.steps li::marker { color: var(--accent); font-weight: 600; }
+  ol.steps b { font-weight: 600; }
+
+  footer { font-size: .85rem; color: var(--muted); }
+  footer a { color: var(--muted); display: inline-flex; align-items: center; min-height: 44px; }
+</style>
+</head>
+<body>
+<main>
+  <a class="back" href="/">← Xanadu Labs</a>
+
+  <h1>Darkroom</h1>
+  <p class="lede">An old gaming PC got a second life as a private AI box. It boots from its own SSD and draws pictures, chats and writes code. All of it runs at home, in a sandbox. I built it from a laptop over SSH, with Claude Code doing the typing.</p>
+
+  <section>
+    <h2>The build</h2>
+    <p>I used Claude Code on my laptop to build darkroom, a Debian 13 system that boots my Windows gaming PC (Ryzen 7 1700X, RTX 2060 12 GB) from a drive of its own. Claude checked the target disk's serial number before writing anything. Then it installed Debian onto an SSD in a USB sled with <code>debootstrap</code>. It put GRUB only at the drive's removable boot path, so nothing was written to the PC's firmware boot entries.</p>
+    <p>It added the Wi-Fi and headless NVIDIA drivers, made an SSH key that only allows key login, and turned on mDNS, so the box shows up on the home network as <code>darkroom.local</code>. I booted the PC from the sled once with the boot menu key. After that, Claude did all the work over SSH from the laptop.</p>
+
+    <div class="path" role="img" aria-label="Diagram: the laptop connects to darkroom over SSH with a key. Darkroom shows its pages to the home network through a login.">
+      <div class="node"><b>Laptop</b><span>Claude Code</span></div>
+      <div class="arrow" aria-hidden="true"><b>→</b><span>SSH, key only</span></div>
+      <div class="node"><b>darkroom</b><span>Debian 13, RTX 2060</span></div>
+      <div class="arrow" aria-hidden="true"><b>→</b><span>login, home only</span></div>
+      <div class="node"><b>Browser</b><span>drawing, chat</span></div>
+    </div>
+
+    <ul class="rows">
+      <li><span class="when">Day 1.</span>Debian on the SSD. Drivers, SSH, Forge for Stable Diffusion, a login page, and a firewall that lets in only home-network addresses. NTFS drivers blocked, so the Windows disks are never touched. App versions pinned so I can roll back.</li>
+      <li><span class="when">Day 2.</span>A local chat model, sandboxed layer by layer. A menu with one switch between drawing and chat. A memory fix after the first freeze.</li>
+      <li><span class="when">Day 4.</span>A local coding model, driven from the laptop through an SSH tunnel.</li>
+      <li><span class="when">Day 12.</span>The whole system copied onto an internal SSD, with a boot menu that also offers Windows.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>The models</h2>
+    <p>The card has 12 GB of video memory. A drawing model and a language model do not fit at the same time. So each one is a systemd service with a <code>Conflicts=</code> line: starting chat stops drawing, and starting drawing stops chat. One switch on the menu picks which one is on. No language model starts at boot.</p>
+
+    <div class="meter">
+      <div class="row"><b>Chat: Gemma 4 12B, Q4_K</b><span>8.4 of 12 GB</span></div>
+      <div class="track" aria-hidden="true"><div class="fill" style="--w:70%"></div></div>
+      <div class="note">34.5 tokens a second. Reads pictures. On in about 20 seconds.</div>
+    </div>
+    <div class="meter">
+      <div class="row"><b>Code: Qwen3-Coder 30B-A3B</b><span>10.5 of 12 GB</span></div>
+      <div class="track" aria-hidden="true"><div class="fill" style="--w:87.5%"></div></div>
+      <div class="note">28.6 tokens a second writing, about 490 reading. The experts of 30 of its 48 layers stay in system RAM. On in about 40 seconds.</div>
+    </div>
+    <div class="meter">
+      <div class="row"><b>Drawing: Forge, Stable Diffusion XL</b><span>whole card while drawing</span></div>
+      <div class="track" aria-hidden="true"><div class="fill" style="--w:100%"></div></div>
+      <div class="note">Frees the GPU after each image. On in about 60 seconds.</div>
+    </div>
+  </section>
+
+  <section>
+    <h2>The sandbox</h2>
+    <p>The model gets no tools. It reads a message and writes text back. Everything around it assumes the model, the server program or a model file could be bad. Each layer covers one risk, so if one layer fails, the others still hold.</p>
+
+    <div class="layers">
+      <div class="layer">
+        <b>Firewall and login</b>
+        <p>nftables lets in only home-network addresses. Caddy asks for a password and adds the API key itself.</p>
+        <div class="layer">
+          <b>The systemd service</b>
+          <p>Its own user with no shell. Listens on 127.0.0.1 only. <code>IPAddressDeny=any</code>. Home folders hidden, system read-only, only the GPU device files. No new privileges, no capabilities, a syscall filter and a memory cap.</p>
+          <div class="layer">
+            <b>The program</b>
+            <p>llama.cpp built from source, from a release at least two weeks old, with no download code compiled in. Owned by root. Libraries load only from its own folder.</p>
+            <div class="layer">
+              <b>The model file</b>
+              <p>GGUF only, never pickle. Pinned to a repo commit, SHA256 checked, read-only.</p>
+              <div class="core">the model: text in, text out</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <h3>Tested, not assumed</h3>
+    <p>A probe runs with the service's exact sandbox settings and tries to get out. The same internet and router checks also ran outside the sandbox, where they worked. So "blocked" means the sandbox blocked it.</p>
+    <table>
+      <thead><tr><th scope="col">The probe tries to reach</th><th scope="col">Result</th></tr></thead>
+      <tbody>
+        <tr><td>The internet, the router, IPv6</td><td>Blocked</td></tr>
+        <tr><td>SSH keys, API keys, saved pictures</td><td>Blocked</td></tr>
+        <tr><td>Writing the model, <code>/etc</code>, the program</td><td>Blocked</td></tr>
+        <tr><td>sudo, other processes, the raw disk</td><td>Blocked</td></tr>
+        <tr><td>The model file, the GPU, its own port</td><td>Allowed</td></tr>
+      </tbody>
+    </table>
+
+    <h3>A sandbox for my own scripts</h3>
+    <p>Any script meant for the box runs first in a dry-run sandbox: read-only disk, no network, no GPU, a memory cap and one scratch folder, with a lint check before it. Heavy one-off jobs get their own memory limit. I learned that from a freeze.</p>
+<pre><span class="c"># check and dry-run on darkroom, change nothing</span>
+dr-try bash job.sh
+
+<span class="c"># a heavy job, for real, with a ceiling</span>
+sudo systemd-run -p MemoryMax=4G --wait --pipe python job.py</pre>
+  </section>
+
+  <section>
+    <h2>Adding a model</h2>
+    <ol class="steps">
+      <li><b>Pick a GGUF from a source you trust.</b> Pin the repo commit, download into an empty folder, and check the SHA256 and the file header.</li>
+      <li><b>Store it read-only.</b> Owned by root, mode 444, with a <code>SOURCES.txt</code> that says where it came from.</li>
+      <li><b>Copy the service file.</b> Change the model path, port, key and <code>Conflicts=</code>. Keep every hardening line.</li>
+      <li><b>Run the probe</b> against the new service before anything talks to it.</li>
+      <li><b>Open a door:</b> a Caddy route behind the login, or an SSH tunnel from the laptop only.</li>
+      <li><b>Write it down</b> the same day: what changed, the numbers, and how to undo it.</li>
+    </ol>
+  </section>
+
+  <footer>Built with <a href="https://claude.com/claude-code">Claude Code</a>, Debian, llama.cpp and Forge. · <a href="/">xanadulabs.com</a></footer>
+</main>
+</body>
+</html>
