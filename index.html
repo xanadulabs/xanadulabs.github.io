@@ -72,6 +72,15 @@
   .name { font-weight: 600; }
   .what { color: var(--muted); }
   .links { margin-top: .2rem; font-size: .9rem; }
+  /* li img sizes the small icons; .shot is a full-width screenshot. */
+  li img.shot {
+    display: block;
+    width: 100%;
+    height: auto;
+    margin: .75rem 0 .5rem;
+    border: 1px solid var(--rule);
+    border-radius: 6px;
+  }
   .links a + a { margin-left: 1.1rem; }
   a {
     color: var(--link);
@@ -99,6 +108,7 @@
       <div>
         <div><span class="name">Sinopia</span></div>
         <div class="what">A layered image compositor. Your picture is a folder of PNGs, so it stays yours. Opens and saves PSD.</div>
+        <img class="shot" src="shots/sinopia.png" width="1440" height="900" alt="Sinopia's window: tools on the left, a picture with a card and a title in the middle, and the layers list with a group on the right.">
         <div class="links"><a href="https://github.com/xanadulabs/sinopia">Source</a></div>
       </div>
     </li>
@@ -106,7 +116,8 @@
       <img src="icons/mark-and-copy.png" alt="">
       <div>
         <div><span class="name">Mark and Copy</span></div>
-        <div class="what">A Firefox extension. Select any part of the screen, mark it with a highlighter or bingo circles, and copy the picture. Works on pages Firefox will not screenshot. Linux, X11.</div>
+        <div class="what">A browser extension for Chromium and Firefox. Select any part of the screen, mark it with a highlighter or bingo circles, and copy the picture. Works on pages the browser will not screenshot. Linux, Wayland or X11.</div>
+        <img class="shot" src="shots/mark-and-copy.png" width="740" height="275" alt="A copied picture of text with one phrase highlighted in yellow-green and two words circled.">
         <div class="links"><a href="https://github.com/xanadulabs/mark-and-copy">Source</a></div>
       </div>
     </li>
